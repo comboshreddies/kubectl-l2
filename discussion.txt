@@ -1,0 +1,96 @@
+#         if check command --> command lead to what command needs (en general) like must have, optional
+#            if check format -> format gives idea what can be fetched from input
+#                command (requirements) + format should be checked, also
+#                 flow follow same pattern, ( get ns can't give input to cgc or api-r )
+# 
+#               
+#                kcf - level 0 kubeconfig -> cgc level 1 context -> api-r level 2 kind -> get level3 kind name
+#                kcf needs [filepath]+ , cgc [name]+ ,         api-r                 , 
+#                                        improved with regex    extended with regexp
+#                                  (FIX COLUMN regex does not work), 
+#            level 3 (namespace)
+#             get kind -A , namespace name (implicit kind) 
+#             get ns -> namespace (should pass through but enrich with #line:namespace: ns
+#                       it should pass kind if available
+#            
+#            level 4 ( name+ ) (<- [config], [context], kind+, [namespace] )           
+#                    kind might be passed from pipe or explicit
+#
+#            so higher level can pass to lower level , not in other direciton
+#            same level (get like) can pass to same level , if match needs
+#
+#           other way (except levels) would be provides/needs
+#          so kcf provides --kubeconfig  needed by any other comand
+#           cgc mighgt need kubeconfig provides context needed by other commands
+#            api provide kind (for given kubeconfig, and context)  needed by other commands
+#             get provides name list (if -A provides namespace too) , can be used in other commands
+#
+#           so in case kcf | get , get does not have kubeconfig it will accept kubeconfig
+#                in case cgc | get , get does not have context it will accept
+#
+#           edge case is when kcf provides --kubeconfig but get uses --kubeconfig so get cmd --kubeconfig
+#           left part provides <something> , right part (in general) needs <something>, and might have ,
+#                  once right part command is fully decoded, then one can take a look at what is specified
+#                  in command line, what is provided from left, what can be used, and if something crucial is
+#                  missing then yell error
+#
+#         command:
+#          "kcf" : { 
+#            provides : param kubeconfig
+#                       type switch,
+#                       prefix: "--kubeconfig"
+#            needs: {}
+#           }
+#
+#          "cgc" : {
+#              might use : {param: [<column Name>] <regexp>, type cmd arg
+#                           param : "kubeconfig", type switch
+#                          },
+#              provides : param context
+#                         type switch
+#                         prefix: "--context"
+#
+#              "api-r" :
+#              might_use : { param: [<column Name>] <regexp>, type cmd arg
+#                           param : "kubeconfig", type switch
+#                           param : "context" , type switch
+#                          }
+#              provides : kind , type arg
+#
+#              get : 
+#               might use: 
+#                     { param: [<column Name>] <regexp>, type cmd arg
+#                            param : "kubeconfig", type switch
+#                           param : "context" , type switch
+#                           param: "namespace", type switch
+#                           param: "name",  cli or pipe in
+#               
+#               needs: {   param: "kind" , 
+#                           }
+#              provides : kind -> hidden, always within #line:kind: tag
+#                         name, always (name might be ns, node, whatever)
+#                         
+#              top : {
+#                     { param: [<column Name>] <regexp>, type cmd arg
+#                            param : "kubeconfig", type switch
+#                           param : "context" , type switch
+#                           param: "namespace", type switch
+#                           param: "name",  cli or pipe in
+#                     }
+#              needs kind must be in pod or node
+#              
+#  
+#              others: { 
+#                     { param: [<column Name>] <regexp>, type cmd arg
+#                            param : "kubeconfig", type switch
+#                           param : "context" , type switch
+#                           param: "namespace", type switch
+#                           param: "name",  cli or pipe in
+#                     }
+#              
+# 
+#
+# 
+#
+
+
