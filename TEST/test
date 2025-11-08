@@ -1,0 +1,7 @@
+#line:command: get
+#line:kind: pod
+#line:name: busybox1-7f7f64dd8d-5dzhw
+#line:namespace: test-run
+#line:format: _default_
+NAME                        READY   STATUS    RESTARTS   AGE
+busybox1-7f7f64dd8d-5dzhw   2/2     Running   0          8d

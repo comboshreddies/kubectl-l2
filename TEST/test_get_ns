@@ -1,0 +1,9 @@
+#line:command: get
+#line:kind: ns
+#line:format: _default_
+NAME              STATUS   AGE
+default           Active   36d
+kube-node-lease   Active   36d
+kube-public       Active   36d
+kube-system       Active   36d
+test-run          Active   36d

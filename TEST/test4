@@ -1,0 +1,8 @@
+#line:command: get
+#line:context: miku
+#line:kind: pod
+#line:namespace: test-run
+#line:format: _default_
+#line:kubeconfig: /Users/none/.kube/config
+NAME                        READY   STATUS    RESTARTS   AGE
+busybox1-7f7f64dd8d-drxb6   2/2     Running   0          29d

@@ -96,7 +96,8 @@ def get_final_needs(pipe_needed,pi,cont):
     final_needs['kind'] = False
     if pipe_needed['kind']:
         temp = pi.get('kind')
-        if temp:
+        print("HERE",temp)
+        if temp and temp != "_unknown_":
             final_needs['kind'] = temp
         else:
             temp = cont.get('KIND')
@@ -122,7 +123,7 @@ def get_final_needs(pipe_needed,pi,cont):
     final_needs['namespace'] = False
     if pipe_needed['namespace']:
         temp = pi.get('namespace')
-        if temp:
+        if temp and temp != "_unknown_":
             final_needs['namespace'] = temp
         else:
             temp = cont.get('NAMESPACE')
@@ -137,7 +138,8 @@ def get_final_needs(pipe_needed,pi,cont):
 
     final_needs['context'] = False
     if pipe_needed['context']:
-        if pi.get('context') != "_unknown_" :
+        temp = pi.get('context')
+        if temp and temp != "_unknown_" :
             final_needs['context'] = pi.get('context')
         else:
             temp = cont.get('NAME')
@@ -225,7 +227,88 @@ def render_cmd(args,kcmd):
             return False,cmd_k_opts,command,new_objs,cmd_k_cmd_opts,cmd_args[1:]
     else:
         return False,cmd_k_opts,command,[],cmd_k_cmd_opts,cmd_args
- 
+
+def check_is_kind_needed(objs,cmd_args):
+    pipe_needed_kind = False
+    if not objs:
+        for item in cmd_args:
+            if "{{kind}}" in item:
+                pipe_needed_kind = True
+                break
+    else:
+        for item in objs:
+            if "{{kind}}" in item:
+                pipe_needed_kind = True
+                break
+    return pipe_needed_kind
+
+def check_is_name_needed(cmd_args):
+    pipe_needed_name = False
+    for item in cmd_args:
+        if "{{name}}" in item:
+            pipe_needed_name = True
+            break
+    return pipe_needed_name
+
+def set_pipe_needed(objs,cmd_args,cmd_k_opts):
+    pipe_needed = {}
+    pipe_needed['kind'] = check_is_kind_needed(objs,cmd_args)
+    pipe_needed['name'] = check_is_name_needed(cmd_args)
+    pipe_needed['namespace'] = check_is_ns_needed(cmd_k_opts)  
+    pipe_needed['kubeconfig'] = check_is_kc_needed(cmd_k_opts)
+    pipe_needed['context'] = check_is_ctx_needed(cmd_k_opts)
+    return pipe_needed
+
+def get_offer_used(pipe_needed,pi,cmd_k_opts):
+    offer_used = {}
+    for item in pipe_needed:
+        if not pipe_needed[item] and pi.get(item): # pipe does not need, check if there is an offer
+            #tprint("offered " , item, pi.get(item))
+            # check item mappings
+            for switch in desc.switch_2_tag:
+                if item == desc.switch_2_tag[switch]:
+                # check if desc.tag_2_switch[item] is in
+                    if switch not in cmd_k_opts and pi.get(item) != "_unknown_":
+                        offer_used[item] = pi.get(item)
+    DEBUG and tprint("OfferUsed: ",offer_used) 
+    return offer_used 
+
+# decide what to print
+# for example get ns returns namespaces as name so no ns is needed
+# but in other cases ns is usefull if specified
+# api-r returns kind, so no kind is needed
+# cgc returns NAME context (no context)
+# kci returns FILE for kc-file
+# get -A returns namespace
+# other gets do not
+# kctl -n test-run get all returns pod/podname svc/svcname
+# other gets do not kubectl get all does not include all resource types, such as Secrets, ConfigMaps, PersistentVolumes, or Custom Resource Definitions
+# conclusive point would be that maybe in generic terms, for se.print_args
+# it might be ok to post filter to figure out headers, but if headers
+# are not constant (for example kubectl  get all -A  have multiple headers)
+# then post filter should check/verify whole printout
+# check if "-o" in cmd_k_cmd_opts #def pass_output_format(args):
+
+def out_pipe_print(command,new_opts,new_objs,cmd_k_cmd_opts):
+   DEBUG and tprint(new_opts)
+   tprint("#line:command:" + command)
+   if '--context' in new_opts:
+       tprint("#line:context:"+ new_opts['--context'])
+   if '--kubeconfig' in new_opts:
+       tprint("#line:kubeconfig:" + new_opts['--kubeconfig'])
+   if '-n' in new_opts:
+       tprint("#line:namespace:" + new_opts['-n'])
+   if '--namespace' in new_opts:
+       tprint("#line:namespace:" + new_opts['--namespace'])
+   if new_objs:
+       tprint("#line:kind:" + ",".join(new_objs))
+   # name ? cmd_args ?
+    
+   if "-o" in cmd_k_cmd_opts:
+       DEBUG and tprint("#line:" + c.P_FORMAT + ":" + f"{cmd_k_cmd_opts['-o']}")
+   else:
+       DEBUG and tprint("#line:" + c.P_FORMAT + ":" + "_default_")
+
 
 def rend01():
     se = SE.SystemExec()
@@ -253,8 +336,13 @@ def rend01():
     DEBUG and tprint("cmdArgs: ",cmd_args)
     # tprint(desc.description[command])
 
+    slash_in_cmd_args = False
+    for item in cmd_args:
+        if '/' in item:
+            slash_in_cmd_args = True
+
     # check needs -> all to function ?
-    if len(cmd_args) and "/" not in cmd_args[0]:
+    if len(cmd_args) and not slash_in_cmd_args:
         for i in desc.description[command]["needs"]:
             # tprint(i,desc.description[command]["needs"][i])
             if not objs and desc.description[command]["needs"][i]["auto-inject"]:
@@ -262,25 +350,7 @@ def rend01():
 
     DEBUG and tprint("OBJS: ",objs) # kind
 
-    pipe_needed = {}
-    # TO FIX, wrong assumptions, {{kind}}/{{name}} now can be in cmd_args if objs/kind is empty
-    if not objs:
-        pipe_needed['kind'] = False
-        for item in cmd_args:
-            if "{{kind}}" in item:
-                pipe_needed['kind'] = True
-                break
-    else:
-        pipe_needed['kind'] = "{{kind}}" in objs
-    pipe_needed['name'] = False
-    for item in cmd_args:
-        if "{{kind}}" in item:
-            pipe_needed['name'] = True
-            break
-    # pipe_needed['name'] = "{{name}}" in cmd_args
-    pipe_needed['namespace'] = check_is_ns_needed(cmd_k_opts)  
-    pipe_needed['kubeconfig'] = check_is_kc_needed(cmd_k_opts)
-    pipe_needed['context'] = check_is_ctx_needed(cmd_k_opts)
+    pipe_needed = set_pipe_needed(objs,cmd_args,cmd_k_opts)
 
     DEBUG and tprint("PNEED1_: ",pipe_needed)
 
@@ -333,58 +403,66 @@ def rend01():
             # or adding extended switch --no-auto-inject  ?
     
             DEBUG and tprint("PNEED2Ofr: ",pipe_needed)
-            offer_used = {}
-            for item in pipe_needed:
-                if not pipe_needed[item] and pi.get(item): # pipe does not need, check if there is an offer
-                    #tprint("offered " , item, pi.get(item))
-                    # check item mappings
-                    for switch in desc.switch_2_tag:
-                        if item == desc.switch_2_tag[switch]:
-                        # check if desc.tag_2_switch[item] is in
-                            if switch not in cmd_k_opts and pi.get(item) != "_unknown_":
-                                offer_used[item] = pi.get(item)
-            DEBUG and tprint("OfferUsed: ",offer_used) 
-   
+            
+            ### detect not needed, but might_use pipe offers
+            offer_used = get_offer_used(pipe_needed,pi,cmd_k_opts)
 
-            for item in final_needs:
-                if not final_needs[item]:
-                    if item == "kind" and objs:
-                       final_needs[item] = ",".join(objs)
+            DEBUG and print("FNF: ",final_needs)
+            ### if not needed final_needs kind should be objs if any
+            if "kind" in final_needs and not final_needs["kind"] and objs:
+                final_needs["kind"] = ",".join(objs)
     
             # check kctlOpts
-   
  
             DEBUG and print("FNF: ",final_needs)
             DEBUG and print("FNO: ",objs)
+
+            # refine final_needs , use those that are needed and resolved
             final = {}
             for item in final_needs: # remove False
                if final_needs[item]:
                    final[item] = final_needs[item]
 
+            if 'kind' in final:
+                DEBUG and print("FK: ",final["kind"])
             # inject kind from pipe content input if there is, those are injected in final
             new_obj1 = []
-            for item in cont.get_all():
-                if 'kind' in final:
+            if 'kind' in final:
+                for item in cont.get_all():
                     for obj in final['kind'].split(","):
                         if obj[0:2] == "{{" and obj[-2:] == "}}" and obj[2:-2] == item:
                             new_obj1.append(cont.get(item))
+                        elif obj not in new_obj1:
+                            new_obj1.append(obj)
             final['kind'] = ','.join(new_obj1) 
 
             DEBUG and print("FFF: ",final)
             new_opts = {}
             for item in cmd_k_opts:
                 if item == "{{?x:ctx}}":
-                    new_opts['--context'] = final['context']
-                if item == "--context" and cmd_k_opts[item] == "{{ctx}}":
-                    new_opts['--context'] = final['context']
+                    if 'context' in final:
+                        new_opts['--context'] = final['context']
+                if item == "--context" and cmd_k_opts[item] == "{{ctx}}" :
+                    if cmd_k_opts[item] == "{{ctx}}" and 'context' in final:
+                        new_opts['--context'] = final['context']
+                    else:
+                        new_opts['--context'] = cmd_k_opts[item] 
                 if item == "{{?x:kc}}":
-                    new_opts['--kubeconfig'] = final['kubeconfig']
-                if item == "--kubeconfig" and cmd_k_opts[item] == "{{kc}}":
-                    new_opts['--kubeconfig'] = final['kubeconfig']
+                    if 'kubeconfig' in final:
+                        new_opts['--kubeconfig'] = final['kubeconfig']
+                if item == "--kubeconfig":
+                    if cmd_k_opts[item] == "{{kc}}" and 'kubeconfig' in final:
+                        new_opts['--kubeconfig'] = final['kubeconfig']
+                    else:
+                        new_opts['--kubeconfig'] = cmd_k_opts[item]
                 if item == "{{?x:ns}}":
-                    new_opts['-n'] = final['namespace']
-                if item in ["-n","--namespace"] and cmd_k_opts[item] == "{{ns}}":
-                    new_opts['-n'] = final['namespace']
+                    if 'namespace' in final:
+                        new_opts['-n'] = final['namespace']
+                if item in ["-n","--namespace"]:
+                    if cmd_k_opts[item] == "{{ns}}" and 'namespace' in final:
+                        new_opts['-n'] = final['namespace']
+                    else:
+                        new_opts['-n'] = cmd_k_opts[item]
 
             # not offer but pipe flow override/inject in get ns case
             if command == "get" and pi.get('kind') == "ns":
@@ -450,12 +528,6 @@ def rend01():
             # finalization 
             final_args = []
      
-            slash_present = False
-            for item in new_cmd_args:
-                if "/" in item:
-                     slash_present = True
-                     break
-   
             DEBUG and print("NO2 : ",new_opts) 
             final_args.append("kubectl")
             for item in new_opts:
@@ -465,83 +537,40 @@ def rend01():
                 else:
                     final_args.append(new_opts[item])
             final_args.append(command)
-            if 'kind' in final and not slash_present:
-                final_args.append(final['kind'])
+
+            new_objs=[]
+            if objs:
+                for item in objs:
+                    if '{{kind}}' in item:
+                        if 'kind' in final:
+                            new_objs.append(final['kind'])
+                            continue
+                    new_objs.append(item)
+                final_args.append(",".join(new_objs))
+
             for item in cmd_k_cmd_opts:
                 if cmd_k_cmd_opts[item]:
                     final_args.append(item)
                     final_args.append(cmd_k_cmd_opts[item])
                 else:
                     final_args.append(item)
+
             for item in new_cmd_args:
                 final_args.append(item)
            
             DEBUG and tprint("FA: ",final_args)
+            DEBUG and tprint("FA: "," ".join(final_args))
             if prev_final_args == final_args:
                 continue
             #tprint(detect_output())
             if detect_output() == "pipe":
-               # decide what to print
-               # for example get ns returns namespaces as name so no ns is needed
-               # but in other cases ns is usefull if specified
-               # api-r returns kind, so no kind is needed
-               # cgc returns NAME context (no context)
-               # kci returns FILE for kc-file
-               # get -A returns namespace
-               # other gets do not
-               # kctl -n test-run get all returns pod/podname svc/svcname
-               # other gets do not kubectl get all does not include all resource types, such as Secrets, ConfigMaps, PersistentVolumes, or Custom Resource Definitions
-               # conclusive point would be that maybe in generic terms, for se.print_args
-               # it might be ok to post filter to figure out headers, but if headers
-               # are not constant (for example kubectl  get all -A  have multiple headers)
-               # then post filter should check/verify whole printout
-               # check if "-o" in cmd_k_cmd_opts #def pass_output_format(args):
-               DEBUG and tprint(new_opts)
-    
-               DEBUG and tprint("#line:command:" + command)
-               if '--context' in new_opts:
-                   tprint("#line:context:"+ new_opts['--context'])
-               if '--kubeconfig' in new_opts:
-                   tprint("#line:kubeconfig:" + new_opts['--kubeconfig'])
-               if '-n' in new_opts:
-                   tprint("#line:namespace:" + new_opts['-n'])
-               if '--namespace' in new_opts:
-                   tprint("#line:namespace:" + new_opts['--namespace'])
-               if 'kind' in final:
-                   tprint("#line:kind:"+final['kind'])
-               # name ?
-                
-               if "-o" in cmd_k_cmd_opts:
-                   DEBUG and tprint("#line:" + c.P_FORMAT + ":" + f"{cmd_k_cmd_opts['-o']}")
-               else:
-                   DEBUG and tprint("#line:" + c.P_FORMAT + ":" + "_default_")
+               out_pipe_print(command,new_opts,new_objs,cmd_k_cmd_opts)
             se.print_args(final_args)
             prev_final_args=final_args
-    else:
-        #print("ok")
+    else: # detect_input() != "fifo":
         new_args= ['kubectl'] + sys.argv[1:]
-        #print(command)
         if detect_output() == "pipe":
-           DEBUG and tprint("DBG NW ARG: ", new_args)
-           if command:
-               tprint("#line:command: "+command)
-           if '--context' in cmd_k_opts:
-               tprint("#line:context: "+ cmd_k_opts['--context'])
-           if '--kubeconfig' in cmd_k_opts:
-               tprint("#line:kubeconfig: " + cmd_k_opts['--kubeconfig'])
-           if '-n' in cmd_k_opts:
-               tprint("#line:namespace: " + cmd_k_opts['-n'])
-           if '--namespace' in cmd_k_opts:
-               tprint("#line:namespace: " + cmd_k_opts['--namespace'])
-           # TODO , check and send other options that are not kc,ctx,ns P_OPTIONS
-           if objs:
-               tprint("#line:kind: "+",".join(objs))
-           # name ?
-            
-           if "-o" in cmd_k_cmd_opts:
-               DEBUG and tprint("#line:" + c.P_FORMAT + ":" + f"{cmd_k_cmd_opts['-o']}")
-           else:
-               DEBUG and tprint("#line:" + c.P_FORMAT + ":" + "_default_")
+           out_pipe_print(command,cmd_k_opts,objs,cmd_k_cmd_opts)
         se.print_args(new_args)
 
 standard_input = sr.StdinRecollector()
