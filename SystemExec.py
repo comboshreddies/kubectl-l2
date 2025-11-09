@@ -4,6 +4,10 @@ import subprocess
 import l_print as lp
 import env_settings as e
 import sys
+import PipeInput as PI
+import Headers as HD
+import Content as CO
+import re
 
 class SystemExec():
     def __init__(self):
@@ -63,7 +67,6 @@ class SystemExec():
         if e.P_DEBUG:
             lp.l_print_e(c.P_EXEC, f"{cmd}")
         exec_args = ["/bin/bash", "-c", cmd]
-        print(self.line_command_cache)
         if not e.P_DISABLE_CACHE and cmd in self.line_command_cache:
             command_output = self.line_command_cache[cmd]
             if e.P_DEBUG:
@@ -83,7 +86,7 @@ class SystemExec():
             else:
                 print(value)
 
-    def owned(cmd):
+    def owned(self,cmd):
         """post filter on specific column and regexp"""
         """returns list of lines"""
         if e.P_DEBUG:
@@ -129,25 +132,24 @@ class SystemExec():
                     self.line_command_cache[cmd] = command_output
         lines = command_output.split("\n")
         line_num = 0
-        p_in = set_pipe_input()
+        pi = PI.PipeInput()
+        hd = HD.Headers() 
+        cont = CO.Content()
         header_line = ""
         position = []
         columns = []
         for idx, value in enumerate(lines):
             line = value + "\n"
-            if line.startswith(f"#{PLUGIN_NAME}:"):
-                p_in = detect_in_plugin_content(p_in, line)
-                if detect_output() == "pipe":
-                    print(line, end="")
-                line_num = 0
-                continue
+            if pi.parse(line):
+               line_num = 0
+               continue
             if line_num == 0 and line.isupper():
-                line_num += 1
-                position, columns = read_header_line(line)
-                header_line = line  # print no heders if there are no matches
+                pos,col = hd.parse(line)
+                header_line = line
+                line_num = 1
                 continue
-            content = read_row_from_line(position, columns, line)
             line_num += 1
+            content = cont.read_row_from_line(hd.get_position(), hd.get_columns(), line)
             if column_name in content:
                 match = False
                 for item in regex:

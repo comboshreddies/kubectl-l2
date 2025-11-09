@@ -12,6 +12,7 @@ P_NAMESPACE = "namespace"
 P_NAMESPACED = "namespaced"
 P_OPTIONS = "options"
 P_EXEC = "exec"
+#PIPE_OPT_IN = "pipe-opt-in"
 
 P_ERROR = "error"
 P_DEBUG = "ldebug"

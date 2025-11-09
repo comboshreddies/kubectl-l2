@@ -32,9 +32,9 @@ class PipeInput():
                    self.p[c.P_OPTIONS] = ""
             if self.p[c.P_COMMAND] == "get" and line.startswith(f"{c.P_OPTIONS}: "):
                 if self.p[c.P_OPTIONS] == c.P_UNKNOWN:
-                    self.p[c.P_OPTIONS] = " " + line[len(c.PIPE_OPT_IN) + 2: -1]
+                    self.p[c.P_OPTIONS] = " " + line[len(c.P_OPTIONS) + 2: -1]
                 else:
-                    self.p[c.P_OPTIONS] += " " + line[len(c.PIPE_OPT_IN) + 2: -1]
+                    self.p[c.P_OPTIONS] += " " + line[len(c.P_OPTIONS) + 2: -1]
             if self.p[c.P_COMMAND] == "get" and line.startswith(f"{c.P_GET}: "):
                 self.p[c.P_GET] = line[len(c.P_GET) + 2: -1]
             return True

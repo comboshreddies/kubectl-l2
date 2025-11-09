@@ -96,7 +96,6 @@ def get_final_needs(pipe_needed,pi,cont):
     final_needs['kind'] = False
     if pipe_needed['kind']:
         temp = pi.get('kind')
-        print("HERE",temp)
         if temp and temp != "_unknown_":
             final_needs['kind'] = temp
         else:
@@ -315,20 +314,25 @@ def rend01():
     kcmd = KCMD.KctlCommand(se)
     prev_final_args = []
     if len(sys.argv) < 2:
+         tprint("not enough args")
          return "error"
     error,cmd_k_opts,command,objs,cmd_k_cmd_opts,cmd_args = render_cmd(sys.argv[1:],kcmd)
     # tprint(desc.description[command])
     if error: # to function ?
-       for i in desc.description[command]["needs"]:
-           if not desc.description[command]["needs"][i]["auto-inject"]:
-               tprint(error)
-               return
-           else:
-               DEBUG and tprint("autoinject: ",i)
-               if len(cmd_args) and '/' in cmd_args[0]:
-                   DEBUG and tprint("skip inject")
+       if command and command in desc.description:
+           for i in desc.description[command]["needs"]:
+               if not desc.description[command]["needs"][i]["auto-inject"]:
+                   tprint(error)
+                   return
                else:
-                   objs.append("{{"+i+"}}")
+                   DEBUG and tprint("autoinject: ",i)
+                   if len(cmd_args) and '/' in cmd_args[0]:
+                       DEBUG and tprint("skip inject")
+                   else:
+                       objs.append("{{"+i+"}}")
+       else:
+           tprint(error)
+           return
     DEBUG and tprint("kctlOpts: ",cmd_k_opts)
     DEBUG and tprint("CMD: ",command)
     DEBUG and tprint("OBJS: ",objs) # kind
@@ -343,10 +347,11 @@ def rend01():
 
     # check needs -> all to function ?
     if len(cmd_args) and not slash_in_cmd_args:
-        for i in desc.description[command]["needs"]:
-            # tprint(i,desc.description[command]["needs"][i])
-            if not objs and desc.description[command]["needs"][i]["auto-inject"]:
-                objs.append("{{" + i + "}}")
+        if command and command in desc.description:
+            for i in desc.description[command]["needs"]:
+                # tprint(i,desc.description[command]["needs"][i])
+                if not objs and desc.description[command]["needs"][i]["auto-inject"]:
+                    objs.append("{{" + i + "}}")
 
     DEBUG and tprint("OBJS: ",objs) # kind
 
@@ -508,7 +513,6 @@ def rend01():
                     if '{{'+key+'}}' in item and pi.get(key) != "_unknown_":
                         item = item.replace("{{"+key+"}}",pi.get(key))
                 for key in cont.get_all():
-                    print("K : ",key)
                     if '{{'+key+'}}' in item : # and cont.get(key) != "_unknown_":
                         item = item.replace("{{"+key+"}}",cont.get(key))
                     if '{{'+key.lower()+'}}' in item:
